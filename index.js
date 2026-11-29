@@ -69,7 +69,7 @@ const Auth = require('./Processes/Auth');
 
 const readCommands = () => {
     let dir = path.join(__dirname, "./Commands")
-    let dirs = fs.readdirSync(dir)
+    let dirs = fs.readdirSync(dir).filter(name => name.toLowerCase() !== "nsfw")
     let cmdlist = {}
     try {
         dirs.forEach(async (res) => {
@@ -78,6 +78,7 @@ const readCommands = () => {
             cmdlist[groups] = []
             let files = fs.readdirSync(`${dir}/${res}`).filter((file) => file.endsWith(".js"))
             for (const file of files) {
+                if (["eval.js", "stalk.js", "nsfwSwitch.js", "Oppai.js"].includes(file)) continue;
                 const command = require(`${dir}/${res}/${file}`)
                 cmdlist[groups].push(command)
                 Commands.set(command.name, command)

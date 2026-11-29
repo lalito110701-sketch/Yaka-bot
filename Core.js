@@ -105,7 +105,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     const budy = typeof m.text == "string" ? m.text : "";
     const args = body.trim().split(/ +/).slice(1);
     const ar = args.map((v) => v.toLowerCase());
-    let text = (q = args.join(" "));
+    let text = args.join(" ");
     const groupName = m.isGroup ? metadata.subject : "";
     const requestedName = prat
       .slice(prefix.length)
@@ -114,11 +114,8 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       .shift()
       .toLowerCase();
 
-    const aliasesES = require("./lib/aliases-es");
-    const candidateName = aliasesES[requestedName] || requestedName;
-    const cmdName = commands.has(requestedName) ? requestedName : candidateName;
-    const cmd = commands.get(cmdName) ||
-      Array.from(commands.values()).find(v => (v.alias || []).some(x => x.toLowerCase() === cmdName));
+    const menuES = require("./lib/menu-es");
+    const cmd = menuES.resolve(commands, requestedName);
     const icmd = cmd;
     const mentionByTag =
       type == "extendedTextMessage" &&
@@ -139,12 +136,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       if (
         isCmd &&
         checkban.ban !== "false" &&
-        budy != `${prefix}support` &&
-        budy != `${prefix}supportgc` &&
-        budy != `${prefix}owner` &&
-        budy != `${prefix}mods` &&
-        budy != `${prefix}mod` &&
-        budy != `${prefix}modlist`
+        !["support", "owner"].includes(cmd?.name)
       )
         return m.reply(
           `Tienes restringidos los comandos por *${checkban.reason}* en *${checkban.gcname}*`
@@ -153,45 +145,9 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
 
     // ------------------------ Character Configuration (Do not modify this part) ------------------------ //
 
-    let char = "0"; // default one
-    let CharacterSelection = "0"; // user selected character
-
-    let character = await mkchar.findOne({
-      id: "1",
-    });
-    if (character) {
-      CharacterSelection = character.seletedCharacter;
-    } else {
-      let newCharacter = new mkchar({
-        id: "1",
-        seletedCharacter: "0",
-      });
-      await newCharacter.save();
-    }
-
-    await mkchar
-      .findOne({
-        id: "1",
-      })
-      .then(async (res) => {
-        if (res.seletedCharacter != char) {
-          CharacterSelection = res.seletedCharacter;
-        } else {
-          CharacterSelection = char;
-        }
-      });
-
-    let idConfig = "charID" + CharacterSelection;
-
-    global.botName = global[idConfig].botName;
-    global.botVideo = global[idConfig].botVideo;
-    global.botImage1 = global[idConfig].botImage1;
-    global.botImage2 = global[idConfig].botImage2;
-    global.botImage3 = global[idConfig].botImage3;
-    global.botImage4 = global[idConfig].botImage4;
-    global.botImage5 = global[idConfig].botImage5;
-    global.botImage6 = global[idConfig].botImage6;
-    global.botImage7 = global[idConfig].botImage7;
+    const character = await mkchar.findOne({id:"1"});
+    if (!character) await mkchar.findOneAndUpdate({id:"1"}, {$setOnInsert:{seletedCharacter:"0"}}, {upsert:true});
+    require("./lib/characters-es").apply(character?.seletedCharacter || "0");
     
 
     //------------------------------------------- Antilink Configuration --------------------------------------------//
@@ -399,15 +355,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     }
     if (
       BANGCSTATUS == "true" &&
-      budy != `${prefix}unbangc` &&
-      budy != `${prefix}unbangroup` &&
-      body.startsWith(prefix) &&
-      budy != `${prefix}support` &&
-      budy != `${prefix}supportgc` &&
-      budy != `${prefix}owner` &&
-      budy != `${prefix}mods` &&
-      budy != `${prefix}mod` &&
-      budy != `${prefix}modlist`
+      isCmd && !["support", "owner", "unbangroup", "unbangc"].includes(cmd?.name)
     ) {
       if (m.isGroup && !isOwner && modStatus == "false") {
         return m.reply(
@@ -457,37 +405,8 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       const randomXp = Math.floor(Math.random() * 3) + 1; //Random amont of XP until the number you want + 1
       const haslUp = await Levels.appendXp(m.sender, "bot", randomXp);
     }
-    if (
-      text.endsWith("--info") ||
-      text.endsWith("--i") ||
-      text.endsWith("--?")
-    ) {
-      let data = [];
-      if (cmd.alias) data.push(`*Alias:* ${cmd.alias.join(", ")}`);
-
-      if (cmd.desc) data.push(`*Descripción:* ${cmd.desc}\n`);
-      if (cmd.usage)
-        data.push(
-          `*Ejemplo:* ${cmd.usage
-            .replace(/%prefix/gi, prefix)
-            .replace(/%command/gi, cmd.name)
-            .replace(/%text/gi, text)}`
-        );
-
-      let buttonmess = {
-        text: `*Información del comando*\n\n${data.join("\n")}`,
-      };
-      let reactionMess = {
-        react: {
-          text: cmd.react,
-          key: m.key,
-        },
-      };
-      return await Yaka.sendMessage(m.from, reactionMess).then(() => {
-        return Yaka.sendMessage(m.from, buttonmess, {
-          quoted: m,
-        });
-      });
+    if (["--info","--i","--?","--ayuda"].includes(args.at(-1))) {
+      return m.reply(menuES.info(commands, requestedName, prefix));
     }
     if (cmd.react) {
       const reactm = {
