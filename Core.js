@@ -60,6 +60,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
           : type == "templateButtonReplyMessage"
             ? m.message[type].selectedId
             : m.text;
+    body = typeof body === "string" ? body : "";
     let prat =
       type === "conversation" && body?.startsWith(prefix)
         ? body
@@ -89,10 +90,9 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     const isCreator = [botNumber, ...global.owner]
       .map((v) => v.replace(/[^0-9]/g, "") + "@s.whatsapp.net")
       .includes(m.sender);
-    const isOwner = global.owner.includes(m.sender);
+    const isOwner = isCreator;
     global.suppL = "https://chat.whatsapp.com/KLX59oSwhGWLCDNGshiwWv";
 
-    body = typeof body === "string" ? body : "";
     const isCmd = body.startsWith(prefix);
 
     ////server uptime?///
@@ -115,7 +115,8 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       .toLowerCase();
 
     const aliasesES = require("./lib/aliases-es");
-    const cmdName = aliasesES[requestedName] || requestedName;
+    const candidateName = aliasesES[requestedName] || requestedName;
+    const cmdName = commands.has(requestedName) ? requestedName : candidateName;
     const cmd = commands.get(cmdName) ||
       Array.from(commands.values()).find(v => (v.alias || []).some(x => x.toLowerCase() === cmdName));
     const icmd = cmd;
@@ -482,7 +483,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
           key: m.key,
         },
       };
-      await Yaka.sendMessage(m.from, reactionMess).then(() => {
+      return await Yaka.sendMessage(m.from, reactionMess).then(() => {
         return Yaka.sendMessage(m.from, buttonmess, {
           quoted: m,
         });
