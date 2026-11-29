@@ -29,3 +29,9 @@ WhatsApp no ofrece soporte para este cliente no oficial; la cuenta puede ser sus
 Usa Node.js 22 LTS. Ejecuta `npm install` (no `npm ci`: el lockfile de la rama original todavía no se ha regenerado), después `npm test` y `npm run check:baileys`. No inicies el bot si falla alguna comprobación. El arranque previsto es `npm start`, no `node index.js`. Usa una base MongoDB nueva y un identificador de sesión distinto de cualquier sesión anterior. No despliegues todavía en producción. El almacén temporal no descarga historial y mantiene los últimos 1000 mensajes observados.
 
 La elección de 6.7.24 busca una transición conservadora; no implica que todas las vulnerabilidades estén resueltas. Consulta https://github.com/WhiskeySockets/Baileys/security/advisories antes de desplegar.
+
+## Fase 3: menús y personajes
+
+Menú principal y 15 submenús dinámicos, 53 alias iniciales y 24 personajes originales (IDs 0 a 23). Ejemplos: `.ayuda`, `.ayuda expulsar`, `.grupos`, `.hola`, `.personajes`, `.personaje 18` (solo propietario/moderador), `.bienvenida activar`, `.expulsar @usuario` (solo administrador del grupo), `.group cerrar`. Los comandos ingleses compatibles permanecen disponibles. Se muestran solamente descripciones españolas revisadas; otros comandos aún pueden contestar en inglés.
+
+Por seguridad, esta rama no carga la categoría NSFW, el activador de dicho contenido, la búsqueda masiva de números, la ejecución arbitraria de JavaScript ni Oppai. El código original permanece en el historial y main. No se ha auditado el resto de funciones de terceros. Los menús de texto evitan la dependencia de botones obsoletos. Las pruebas de localización están en test/localization.test.js y se ejecutan con npm test; aún no se han ejecutado sobre un checkout completo.
