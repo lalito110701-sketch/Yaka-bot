@@ -2,7 +2,7 @@ const os = require("os");
 module.exports = {
     name: "uptime",
     alias: ["alive", "up", "time", "server", "runtime", "run"],
-    desc: "Check the uptime",
+    desc: "Consultar tiempo de actividad",
     cool: 3,
     react: "👻",
     category: "Core",
@@ -19,14 +19,14 @@ module.exports = {
       // const network = os.networkInterfaces();
   
       //const message = `*${Yaka.user.name}* is up and running!\n\n` +
-        const message = `*${botName}* 𝘉𝘰𝘵 𝘪𝘴 𝘶𝘱 𝘢𝘯𝘥 𝘳𝘶𝘯𝘯𝘪𝘯𝘨..\n\n` +
-        `⭕ 𝐔𝐩𝐭𝐢𝐦𝐞 : *${uptime}*\n` +
+        const message = `*${botName}* está en línea.\n\n` +
+        `⭕ Tiempo activo : *${uptime}*\n` +
         `| • ━━━━━━━━━━━━━━━━━━━━\n` +
-        `⭕ 𝐋𝐨𝐚𝐝 𝐀𝐯𝐞𝐫𝐚𝐠𝐞 : *${loadavg}*\n` +
+        `⭕ Carga promedio : *${loadavg}*\n` +
         `| • ━━━━━━━━━━━━━━━━━━━━\n` +
-        `⭕ 𝐂𝐏𝐔 : *${cpu.model} (${cpu.cores} cores @ ${cpu.speed})*\n` +
+        `⭕ 𝐂𝐏𝐔 : *${cpu.model} (${cpu.cores} núcleos a ${cpu.speed})*\n` +
         `| • ━━━━━━━━━━━━━━━━━━━━\n` +
-        `⭕ 𝐌𝐞𝐦𝐨𝐫𝐲 : *${memUsed} MB used / ${memTotal} MB total*\n` +
+        `⭕ Memoria : *${memUsed} MB usados / ${memTotal} MB total*\n` +
         `| • ━━━━━━━━━━━━━━━━━━━━\n`;
         // `• Network: ${JSON.stringify(network)}`;
   

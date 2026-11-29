@@ -2,7 +2,7 @@ const { mku } = require("../../Database/dataschema.js");
 
 module.exports = {
   name: "owner",
-  desc: "To view the list of current Mods",
+  desc: "Consultar propietarios y moderadores",
   alias: ["modlist", "mods", "mod"],
   category: "Core",
   usage: "owner",
@@ -21,10 +21,10 @@ module.exports = {
       let xyz = xy.concat(yz);
 
       ment = [ownerList.map((owner) => owner + "@s.whatsapp.net"), mention];
-      let textM = `    🧣  *${botName} Mods*  🧣\n\n`;
+      let textM = `    🧣  *${botName} Moderación*  🧣\n\n`;
 
       if (ownerList.length == 0) {
-        textM = "*No Mods Added !*";
+        textM = "*No hay propietarios registrados.*";
       }
 
       for (var i = 0; i < ownerList.length; i++) {
@@ -38,7 +38,7 @@ module.exports = {
       }
 
       if (modlistString != "" || ownerList.length != 0) {
-        textM += `\n\n📛 *Don't Spam them to avoid Blocking !*\n\n🎀 For any help, type *${prefix}support* and ask in group.\n\n*💫 Thanks for using ${botName}. 💫*\n`;
+        textM += `\n\n📛 *Evita enviarles mensajes repetidos.*\n\n🎀 Para solicitar ayuda, escribe *${prefix}support* y consulta en el grupo.\n\n*💫 Gracias por usar ${botName}. 💫*\n`;
       }
 
       return Yaka.sendMessage(
@@ -53,7 +53,7 @@ module.exports = {
       console.log(err);
       return Yaka.sendMessage(
         m.from,
-        { text: `An internal error occurred while fetching the mod list.` },
+        { text: `Ocurrió un error al consultar la lista de moderadores.` },
         { quoted: m }
       );
     }
