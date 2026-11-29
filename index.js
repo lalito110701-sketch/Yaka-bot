@@ -25,7 +25,12 @@ const { join } = require("path");
 const {
     Boom
 } = require("@hapi/boom");
-const PhoneNumber = require('awesome-phonenumber');
+const { parsePhoneNumber } = require('awesome-phonenumber');
+const formatPhone = jid => {
+    const input = '+' + String(jid || '').split('@')[0];
+    try { return parsePhoneNumber(input).number?.international || input; }
+    catch { return input; }
+};
 const createMessageStore = require("./lib/message-store");
 const {
     smsg,
@@ -226,8 +231,8 @@ async function startYaka() {
         let v
         if (id.endsWith("@g.us")) return new Promise(async (resolve) => {
             v = store.contacts[id] || {}
-            if (!(v.name || v.subject)) v = Yaka.groupMetadata(id) || {}
-            resolve(v.name || v.subject || PhoneNumber('+' + id.replace('@s.whatsapp.net', '')).getNumber('international'))
+            if (!(v.name || v.subject)) v = (await Yaka.groupMetadata(id)) || {}
+            resolve(v.name || v.subject || formatPhone(id))
         })
         else v = id === '0@s.whatsapp.net' ? {
             id,
@@ -235,7 +240,7 @@ async function startYaka() {
         } : id === Yaka.decodeJid(Yaka.user.id) ?
             Yaka.user :
             (store.contacts[id] || {})
-        return (withoutContact ? '' : v.name) || v.subject || v.verifiedName || PhoneNumber('+' + jid.replace('@s.whatsapp.net', '')).getNumber('international')
+        return (withoutContact ? '' : v.name) || v.subject || v.verifiedName || formatPhone(jid)
     }
 
     Yaka.decodeJid = (jid) => {
