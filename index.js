@@ -7,13 +7,10 @@ const {
     DisconnectReason,
     delay,
     fetchLatestBaileysVersion,
-    useSingleFileAuthState,
     generateForwardMessageContent,
     prepareWAMessageMedia,
     generateWAMessageFromContent,
-    generateMessageID,
     downloadContentFromMessage,
-    makeInMemoryStore,
     jidDecode,
     proto
 } = require("@adiwajshing/baileys");
@@ -29,12 +26,7 @@ const {
     Boom
 } = require("@hapi/boom");
 const PhoneNumber = require('awesome-phonenumber');
-const store = makeInMemoryStore({
-    logger: pino().child({
-        level: 'silent',
-        stream: 'store'
-    })
-});
+const createMessageStore = require("./lib/message-store");
 const {
     smsg,
     generateMessageTag,
@@ -101,6 +93,7 @@ let QR_GENERATE = "invalid";
 
 let status;
 async function startYaka() {
+    const store = createMessageStore();
     await mongoose.connect(mongodb)
 
     const {
@@ -139,7 +132,9 @@ async function startYaka() {
         logger: pino({
             level: 'silent'
         }),
-        printQRInTerminal: true,
+        syncFullHistory: false,
+        shouldSyncHistoryMessage: () => false,
+        getMessage: async key => (await store.loadMessage(key.remoteJid, key.id))?.message,
         browser: ['YakaBot', 'Opera', '1.0.0'],
         auth: state,
         version
@@ -148,9 +143,18 @@ async function startYaka() {
     store.bind(Yaka.ev)
 
     Yaka.public = true
-    Yaka.ev.on('creds.update', saveState)
+    Yaka.ev.on('creds.update', () => saveState().catch(err => console.error('Error al guardar sesión:', err.message)))
     Yaka.serializeM = (m) => smsg(Yaka, m, store)
 
+    let reconnectScheduled = false;
+    function scheduleReconnect() {
+        if (reconnectScheduled) return;
+        reconnectScheduled = true;
+        setTimeout(() => startYaka().catch(err => {
+            console.error("Error al reconectar:", err.message);
+            process.exitCode = 1;
+        }), 3000);
+    }
     Yaka.ev.on('connection.update', async (update) => {
         const {
             connection,
@@ -169,29 +173,31 @@ async function startYaka() {
                 process.exit();
             } else if (reason === DisconnectReason.connectionClosed) {
                 console.log("Conexión cerrada. Reconectando...");
-                startYaka();
+                scheduleReconnect();
             } else if (reason === DisconnectReason.connectionLost) {
                 console.log("Conexión perdida. Reconectando...");
-                startYaka();
+                scheduleReconnect();
             } else if (reason === DisconnectReason.connectionReplaced) {
                 console.log("Connection Replaced, Another New Session Opened, Please Close Current Session First");
                 process.exit();
             } else if (reason === DisconnectReason.loggedOut) {
-                clearState()
+                await clearState()
                 console.log(`Device Logged Out, Please Delete Session and Scan Again.`);
                 process.exit();
             } else if (reason === DisconnectReason.restartRequired) {
                 console.log("Reinicio requerido. Reiniciando...");
-                startYaka();
+                scheduleReconnect();
             } else if (reason === DisconnectReason.timedOut) {
                 console.log("Tiempo de conexión agotado. Reconectando...");
-                startYaka();
+                scheduleReconnect();
             } else {
                 console.log(`Disconnected: "Reboot the bot!\n\nCheck your WhatsApp !"`)
             }
         }
+        if (connection === 'open' || connection === 'close') QR_GENERATE = 'invalid';
         if (qr) {
             QR_GENERATE = qr;
+            require('qrcode-terminal').generate(qr, {small: true});
         }
     })
 
@@ -201,13 +207,16 @@ async function startYaka() {
     });
 
     Yaka.ev.on("messages.upsert", async (chatUpdate) => {
-        if (!chatUpdate.messages?.[0]) return;
-        const m = serialize(Yaka, chatUpdate.messages[0])
-
-        if (!m?.message) return
-        if (m.key && m.key.remoteJid == "status@broadcast") return
-        if (m.key.id.startsWith("BAE5") && m.key.id.length == 16) return
-        await require("./Core.js")(Yaka, m, Commands, chatUpdate, store)
+        if (reconnectScheduled || chatUpdate.type !== "notify" || chatUpdate.requestId) return;
+        for (const raw of chatUpdate.messages || []) {
+            if (!raw?.message || !raw.key?.id || !raw.key?.remoteJid) continue;
+            if (raw.key.remoteJid === "status@broadcast") continue;
+            if (raw.key.id.startsWith("BAE5") && raw.key.id.length === 16) continue;
+            try {
+                const m = serialize(Yaka, raw);
+                if (m?.message) await require("./Core.js")(Yaka, m, Commands, chatUpdate, store);
+            } catch (err) { console.error("Error al recibir mensaje:", err.message); }
+        }
     })
 
 
@@ -264,7 +273,7 @@ async function startYaka() {
         }, {
             upload: Yaka.waUploadToServer
         })
-        var template = generateWAMessageFromContent(m.chat, proto.Message.fromObject({
+        var template = generateWAMessageFromContent(jid, proto.Message.fromObject({
             templateMessage: {
                 hydratedTemplate: {
                     imageMessage: message.imageMessage,
@@ -629,7 +638,10 @@ async function startYaka() {
     return Yaka
 }
 
-startYaka();
+startYaka().catch(err => {
+    console.error("Error de inicio:", err.message);
+    process.exit(1);
+});
 
 app.use("/", express.static(join(__dirname, "Page")));
 app.get("/qr", async (req, res) => {
@@ -654,6 +666,7 @@ app.get("/qr", async (req, res) => {
             .setHeader("Content-Type", "text/plain")
             .send("La sesión ya está conectada")
             .end();
+    if (QR_GENERATE === "invalid") return res.status(503).send("QR todavía no disponible");
     res.setHeader("content-type", "image/png");
     res.send(await qrcode.toBuffer(QR_GENERATE));
 });
@@ -663,10 +676,3 @@ app.listen(PORT, () => {
 });
 
 
-let file = require.resolve(__filename)
-fs.watchFile(file, () => {
-    fs.unwatchFile(file)
-    console.log(chalk.redBright(`${__filename} Updated`))
-    delete require.cache[file]
-    require(file)
-})
