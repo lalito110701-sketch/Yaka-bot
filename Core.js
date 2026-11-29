@@ -41,13 +41,13 @@ const prefix = global.prefa;
 global.Levels = require("discord-xp");
 Levels.setURL(mongodb);
 
-console.log(color("\nDatabase 1 connected  !\n", "lime"));
+console.log(color("\nBase de datos 1 conectada\n", "lime"));
 
-console.log(color("\nDatabase 2 connected !\n", "lime"));
+console.log(color("\nBase de datos 2 conectada\n", "lime"));
 
-console.log(color("\nLoading please wait...\n", "yellow"));
+console.log(color("\nCargando, espera un momento...\n", "yellow"));
 
-console.log(color('\nDo not modify this bot on your own!!\nAsk Owner before you do..\n', 'red'))
+console.log(color('\nRespeta la licencia y los créditos originales.\nConsulta la documentación antes de modificarlo.\n', 'red'))
 
 module.exports = async (Yaka, m, commands, chatUpdate, store) => {
   try {
@@ -92,6 +92,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     const isOwner = global.owner.includes(m.sender);
     global.suppL = "https://chat.whatsapp.com/KLX59oSwhGWLCDNGshiwWv";
 
+    body = typeof body === "string" ? body : "";
     const isCmd = body.startsWith(prefix);
 
     ////server uptime?///
@@ -106,24 +107,18 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     const ar = args.map((v) => v.toLowerCase());
     let text = (q = args.join(" "));
     const groupName = m.isGroup ? metadata.subject : "";
-    const cmdName = prat
+    const requestedName = prat
       .slice(prefix.length)
       .trim()
       .split(/ +/)
       .shift()
       .toLowerCase();
 
-    const cmd =
-      commands.get(cmdName) ||
-      Array.from(commands.values()).find((v) =>
-        v.alias.find((x) => x.toLowerCase() == cmdName)
-      ) ||
-      "";
-    const icmd =
-      commands.get(cmdName) ||
-      Array.from(commands.values()).find((v) =>
-        v.alias.find((x) => x.toLowerCase() == cmdName)
-      );
+    const aliasesES = require("./lib/aliases-es");
+    const cmdName = aliasesES[requestedName] || requestedName;
+    const cmd = commands.get(cmdName) ||
+      Array.from(commands.values()).find(v => (v.alias || []).some(x => x.toLowerCase() === cmdName));
+    const icmd = cmd;
     const mentionByTag =
       type == "extendedTextMessage" &&
         m.message.extendedTextMessage.contextInfo != null
@@ -151,7 +146,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
         budy != `${prefix}modlist`
       )
         return m.reply(
-          `You are *Banned* from using commands for *${checkban.reason}* from *${checkban.gcname}*`
+          `Tienes restringidos los comandos por *${checkban.reason}* en *${checkban.gcname}*`
         );
     }
 
@@ -213,17 +208,17 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     if (checkdata) {
       if (checkdata.antilink == "true" && !isBotAdmin) {
         await mk.updateOne({ id: m.from }, { antilink: "false" });
-        Yaka.sendMessage(m.from, { text: `Antilink has been *disabled* because I am not an admin anymore.` });
+        Yaka.sendMessage(m.from, { text: `El filtro de enlaces se ha *desactivado* porque ya no soy administrador.` });
       }
       let mongoschema = checkdata.antilink || "false";
       if (m.isGroup && mongoschema == "true") {
         linkgce = await Yaka.groupInviteCode(from);
         if (budy.includes(`https://chat.whatsapp.com/${linkgce}`)) {
           m.reply(
-            `No action will be taken because you sent this group's link.`
+            `No se tomará ninguna medida porque enviaste el enlace de este grupo.`
           );
         } else if (budy.includes(`https://chat.whatsapp`)) {
-          bvl = `Admin has sent a link so no issues.`;
+          bvl = `Un administrador envió el enlace; no se tomará ninguna medida.`;
           if (isAdmin) return m.reply(bvl);
           if (m.key.fromMe) return m.reply(bvl);
           if (isCreator) return m.reply(bvl);
@@ -254,8 +249,8 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
           Yaka.sendMessage(
             from,
             {
-              text: `\`\`\`*Antilink System*\`\`\`\n\n@${kice.split("@")[0]
-                } Removed for sending WhatsApp group link in this group! Message deleted.`,
+              text: `\`\`\`*Sistema antienlaces*\`\`\`\n\n@${kice.split("@")[0]
+                } Expulsado por enviar un enlace de otro grupo de WhatsApp. Mensaje eliminado.`,
               mentions: [kice],
             },
             {
@@ -278,7 +273,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
             }
           );
           m.reply(
-            `Antilink is on ! To use any link related commands use my actual prefix ( ${prefix} ) ! \n\nExample : ${prefix}igdl <link> or ${prefix}ytmp4 <link>`
+            `El filtro de enlaces está activo. Para usar comandos con enlaces, utiliza mi prefijo ( ${prefix} ) ! \n\nEjemplo: ${prefix}igdl <link> or ${prefix}ytmp4 <link>`
           );
         } else {
         }
@@ -306,13 +301,13 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
           isCmd &&
           m.sender != botNumber
         ) {
-          console.log("\nCommand Rejected ! Bot is in private mode !\n");
+          console.log("\nComando rechazado: el bot está en modo privado.\n");
           return;
         }
       }
       if (workerMode == "self") {
         if (m.sender != botNumber && isCmd) {
-          console.log("\nCommand Rejected ! Bot is in Self mode !\n");
+          console.log("\nComando rechazado: el bot está en modo personal.\n");
           return;
         }
       }
@@ -335,7 +330,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
         isCmd
       ) {
         return console.log(
-          `\nCommand Rejected ! Bot is turned off in ${groupName} !\n`
+          `\nComando rechazado: el bot está desactivado en ${groupName} !\n`
         );
       }
     }
@@ -351,9 +346,11 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       if (m.isGroup && csts == "true" && !icmd && !isCmd) {
         if (m.quoted) {
           if (m.quoted.sender == botNumber) {
-            const botreply = await axios.get(
-              `http://api.brainshop.ai/get?bid=174300&key=ugPE0tD90fafvu2N&uid=[uid]&msg=[${budy}]`
-            );
+            if (!process.env.BRAINSHOP_BID || !process.env.BRAINSHOP_KEY) return;
+            const botreply = await axios.get("https://api.brainshop.ai/get", {
+              params: { bid: process.env.BRAINSHOP_BID, key: process.env.BRAINSHOP_KEY, uid: "yaka", msg: budy },
+              timeout: 10000
+            });
             txt = `${botreply.data.cnt}`;
             setTimeout(function () {
               m.reply(txt);
@@ -371,9 +368,11 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       PMcsts = PMchatBotStatus.PMchatBot || "false";
 
       if (!m.isGroup && PMcsts == "true" && !icmd && !isCmd) {
-        const botreply = await axios.get(
-          `http://api.brainshop.ai/get?bid=174300&key=ugPE0tD90fafvu2N&uid=[uid]&msg=[${budy}]`
-        );
+        if (!process.env.BRAINSHOP_BID || !process.env.BRAINSHOP_KEY) return;
+            const botreply = await axios.get("https://api.brainshop.ai/get", {
+              params: { bid: process.env.BRAINSHOP_BID, key: process.env.BRAINSHOP_KEY, uid: "yaka", msg: budy },
+              timeout: 10000
+            });
         txt = `${botreply.data.cnt}`;
         setTimeout(function () {
           m.reply(txt);
@@ -411,7 +410,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     ) {
       if (m.isGroup && !isOwner && modStatus == "false") {
         return m.reply(
-          `*${global.botName}* is *Banned* on *${groupName}* group! \n\nType *${prefix}owner* to submit a request to unban the group!`
+          `*${global.botName}* tiene restringido el acceso al grupo *${groupName}*. \n\nEscribe *${prefix}owner* para solicitar una revisión.`
         );
       }
     }
@@ -422,9 +421,10 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
 
 
 
+    if (!isCmd) return;
     const flags = args.filter((arg) => arg.startsWith("--"));
     if (body.startsWith(prefix) && !icmd) {
-      let Yakatext = `*${pushname}* bakaa! No Cmd Found !!\n\n Type *${prefix}help* to get my Commands!`;
+      let Yakatext = `*${pushname}* ¡baka! No encontré ese comando.\n\n Escribe *${prefix}ayuda* para consultar mis comandos.`;
       const reactmxv = {
         react: {
           text: '🙍🏻‍♀️',
@@ -433,21 +433,22 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       };
       await Yaka.sendMessage(m.from, reactmxv);
 
-      Yaka.sendMessage(m.from, { video: { url: 'https://media.tenor.com/qvvKGZhH0ysAAAPo/anime-girl.mp4', }, caption: Yakatext, gifPlayback: true }, {
+      return Yaka.sendMessage(m.from, { video: { url: 'https://media.tenor.com/qvvKGZhH0ysAAAPo/anime-girl.mp4', }, caption: Yakatext, gifPlayback: true }, {
         quoted: m,
       });
     }
 
-    if (m.message) {
+    if (!cmd) return;
+    if (process.env.LOG_MESSAGES === "true" && m.message) {
       console.log(
-        chalk.white(chalk.bgRed("[ MESSAGE ]")),
+        chalk.white(chalk.bgRed("[ MENSAJE ]")),
         chalk.black(chalk.bgYellow(new Date())),
         chalk.yellow(chalk.bgGrey(budy || m.mtype)) +
         "\n" +
-        chalk.blue("=> From"),
+        chalk.blue("=> De"),
         chalk.red(pushname),
-        chalk.green(m.sender) + "\n" + chalk.blueBright("=> In"),
-        chalk.white(m.isGroup ? m.from : "Private Chat", m.chat)
+        chalk.green(m.sender) + "\n" + chalk.blueBright("=> En"),
+        chalk.white(m.isGroup ? m.from : "Chat privado", m.chat)
       );
     }
 
@@ -461,19 +462,19 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
       text.endsWith("--?")
     ) {
       let data = [];
-      if (cmd.alias) data.push(`*Alias :* ${cmd.alias.join(", ")}`);
+      if (cmd.alias) data.push(`*Alias:* ${cmd.alias.join(", ")}`);
 
-      if (cmd.desc) data.push(`*Description :* ${cmd.desc}\n`);
+      if (cmd.desc) data.push(`*Descripción:* ${cmd.desc}\n`);
       if (cmd.usage)
         data.push(
-          `*Example :* ${cmd.usage
+          `*Ejemplo:* ${cmd.usage
             .replace(/%prefix/gi, prefix)
             .replace(/%command/gi, cmd.name)
             .replace(/%text/gi, text)}`
         );
 
       let buttonmess = {
-        text: `*Command Info*\n\n${data.join("\n")}`,
+        text: `*Información del comando*\n\n${data.join("\n")}`,
       };
       let reactionMess = {
         react: {
@@ -512,9 +513,9 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
           return await Yaka.sendMessage(
             m.from,
             {
-              text: `Don't Spam ! You can use command after _${timeLeft.toFixed(
+              text: `Espera antes de repetir el comando. Puedes usarlo en _${timeLeft.toFixed(
                 1
-              )} second(s)_`,
+              )} segundos_`,
             },
             {
               quoted: m,
@@ -526,7 +527,7 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     timestamps.set(m.sender, now);
     setTimeout(() => timestamps.delete(m.sender), cdAmount);
 
-    cmd.start(Yaka, m, {
+    await cmd.start(Yaka, m, {
       name: "Yaka",
       metadata,
       pushName: pushname,
@@ -559,6 +560,6 @@ module.exports = async (Yaka, m, commands, chatUpdate, store) => {
     });
   } catch (e) {
     e = String(e);
-    if (!e.includes("cmd.start")) console.error(e);
+    console.error("Error al procesar mensaje:", e);
   }
 };
