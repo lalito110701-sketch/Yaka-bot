@@ -1,39 +1,8 @@
-const mongoose = require("mongoose");
-require("../../config.js");
-require("../../Core.js");
-const { mku, mk } = require("../../Database/dataschema.js");
-const fs = require("fs");
-const config = require('../../config');
-const eco = require('discord-mongoose-economy')
-const ty = eco.connect(config.mongodb);
-
-
-
-module.exports = { 
-    name: "withdraw",  
-    desc: "withdraw money from bank account.", 
-    alias: ["withdraw"],
-    category: "Economy",  
-    react: "💳", 
-    start: async ( 
-        Yaka, 
-        m, 
-        { text, prefix, isBotAdmin, isAdmin, mentionByTag, pushName, isCreator} 
-    ) => {
-        if(!text)  {
-            return Yaka.sendMessage( 
-                m.from, 
-                { text: `*Provide the amount you want to withdraw!*` }, 
-                { quoted: m } 
-            );
-        }
-        const user = m.sender
-        const query = text.trim();
-        const cara = 'cara'
-        const withdraw = await eco.withdraw(user, cara, query);
-        if(withdraw.noten) Yaka.sendMessage(m.from, { text: '*🏧 Insufficient fund in bank*' }, { quoted: m });
-        const add = eco.give(user, cara, query);
-        Yaka.sendMessage(m.from, { image: fs.readFileSync("./Assets/Img/card.png"), caption: `*🏧 ALERT*  _💶 ${withdraw.amount} has been added in your wallet._*` }, { quoted: m });
-        
-}
-}
+const eco=require("../../lib/economy-service");
+module.exports={name:"withdraw",alias:["withdraw"],desc:"Retirar monedas del banco",usage:"retirar <cantidad|todo>",category:"Economy",react:"💳",start:async(Yaka,m,{prefix,text,mentionByTag})=>{
+if(!eco.enabled()) return eco.unavailable(m);
+const result=await eco.move(m.sender,text,"withdraw");
+if(result.reason==="amount") return m.reply("Usa "+prefix+"retirar <cantidad positiva|todo>"+".");
+if(!result.ok) return m.reply("Fondos insuficientes o capacidad bancaria excedida.");
+return m.reply("✅ Retiraste "+result.n+" monedas virtuales.");
+}};

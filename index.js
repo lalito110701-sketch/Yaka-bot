@@ -7,13 +7,10 @@ const {
     DisconnectReason,
     delay,
     fetchLatestBaileysVersion,
-    useSingleFileAuthState,
     generateForwardMessageContent,
     prepareWAMessageMedia,
     generateWAMessageFromContent,
-    generateMessageID,
     downloadContentFromMessage,
-    makeInMemoryStore,
     jidDecode,
     proto
 } = require("@adiwajshing/baileys");
@@ -28,13 +25,13 @@ const { join } = require("path");
 const {
     Boom
 } = require("@hapi/boom");
-const PhoneNumber = require('awesome-phonenumber');
-const store = makeInMemoryStore({
-    logger: pino().child({
-        level: 'silent',
-        stream: 'store'
-    })
-});
+const { parsePhoneNumber } = require('awesome-phonenumber');
+const formatPhone = jid => {
+    const input = '+' + String(jid || '').split('@')[0];
+    try { return parsePhoneNumber(input).number?.international || input; }
+    catch { return input; }
+};
+const createMessageStore = require("./lib/message-store");
 const {
     smsg,
     generateMessageTag,
@@ -72,7 +69,7 @@ const Auth = require('./Processes/Auth');
 
 const readCommands = () => {
     let dir = path.join(__dirname, "./Commands")
-    let dirs = fs.readdirSync(dir)
+    let dirs = fs.readdirSync(dir).filter(name => name.toLowerCase() !== "nsfw")
     let cmdlist = {}
     try {
         dirs.forEach(async (res) => {
@@ -81,6 +78,7 @@ const readCommands = () => {
             cmdlist[groups] = []
             let files = fs.readdirSync(`${dir}/${res}`).filter((file) => file.endsWith(".js"))
             for (const file of files) {
+                if (["eval.js", "stalk.js", "nsfwSwitch.js", "Oppai.js"].includes(file)) continue;
                 const command = require(`${dir}/${res}/${file}`)
                 cmdlist[groups].push(command)
                 Commands.set(command.name, command)
@@ -89,7 +87,7 @@ const readCommands = () => {
         })
         Commands.list = cmdlist
     } catch (eerror) {
-        console.error("An error occured!")
+        console.error("¡Ocurrió un error!")
     }
 }
 
@@ -101,6 +99,7 @@ let QR_GENERATE = "invalid";
 
 let status;
 async function startYaka() {
+    const store = createMessageStore();
     await mongoose.connect(mongodb)
 
     const {
@@ -139,7 +138,9 @@ async function startYaka() {
         logger: pino({
             level: 'silent'
         }),
-        printQRInTerminal: true,
+        syncFullHistory: false,
+        shouldSyncHistoryMessage: () => false,
+        getMessage: async key => (await store.loadMessage(key.remoteJid, key.id))?.message,
         browser: ['YakaBot', 'Opera', '1.0.0'],
         auth: state,
         version
@@ -148,9 +149,18 @@ async function startYaka() {
     store.bind(Yaka.ev)
 
     Yaka.public = true
-    Yaka.ev.on('creds.update', saveState)
+    Yaka.ev.on('creds.update', () => saveState().catch(err => console.error('Error al guardar sesión:', err.message)))
     Yaka.serializeM = (m) => smsg(Yaka, m, store)
 
+    let reconnectScheduled = false;
+    function scheduleReconnect() {
+        if (reconnectScheduled) return;
+        reconnectScheduled = true;
+        setTimeout(() => startYaka().catch(err => {
+            console.error("Error al reconectar:", err.message);
+            process.exitCode = 1;
+        }), 3000);
+    }
     Yaka.ev.on('connection.update', async (update) => {
         const {
             connection,
@@ -168,30 +178,32 @@ async function startYaka() {
                 console.log(`Bad Session File, Please Delete Session and Scan Again`);
                 process.exit();
             } else if (reason === DisconnectReason.connectionClosed) {
-                console.log("Connection closed, reconnecting....");
-                startYaka();
+                console.log("Conexión cerrada. Reconectando...");
+                scheduleReconnect();
             } else if (reason === DisconnectReason.connectionLost) {
-                console.log("Connection Lost from Server, reconnecting...");
-                startYaka();
+                console.log("Conexión perdida. Reconectando...");
+                scheduleReconnect();
             } else if (reason === DisconnectReason.connectionReplaced) {
                 console.log("Connection Replaced, Another New Session Opened, Please Close Current Session First");
                 process.exit();
             } else if (reason === DisconnectReason.loggedOut) {
-                clearState()
+                await clearState()
                 console.log(`Device Logged Out, Please Delete Session and Scan Again.`);
                 process.exit();
             } else if (reason === DisconnectReason.restartRequired) {
-                console.log("Restart Required, Restarting...");
-                startYaka();
+                console.log("Reinicio requerido. Reiniciando...");
+                scheduleReconnect();
             } else if (reason === DisconnectReason.timedOut) {
-                console.log("Connection TimedOut, Reconnecting...");
-                startYaka();
+                console.log("Tiempo de conexión agotado. Reconectando...");
+                scheduleReconnect();
             } else {
                 console.log(`Disconnected: "Reboot the bot!\n\nCheck your WhatsApp !"`)
             }
         }
+        if (connection === 'open' || connection === 'close') QR_GENERATE = 'invalid';
         if (qr) {
             QR_GENERATE = qr;
+            require('qrcode-terminal').generate(qr, {small: true});
         }
     })
 
@@ -201,12 +213,16 @@ async function startYaka() {
     });
 
     Yaka.ev.on("messages.upsert", async (chatUpdate) => {
-        m = serialize(Yaka, chatUpdate.messages[0])
-
-        if (!m.message) return
-        if (m.key && m.key.remoteJid == "status@broadcast") return
-        if (m.key.id.startsWith("BAE5") && m.key.id.length == 16) return
-        require("./Core.js")(Yaka, m, Commands, chatUpdate)
+        if (reconnectScheduled || chatUpdate.type !== "notify" || chatUpdate.requestId) return;
+        for (const raw of chatUpdate.messages || []) {
+            if (!raw?.message || !raw.key?.id || !raw.key?.remoteJid) continue;
+            if (raw.key.remoteJid === "status@broadcast") continue;
+            if (raw.key.id.startsWith("BAE5") && raw.key.id.length === 16) continue;
+            try {
+                const m = serialize(Yaka, raw);
+                if (m?.message) await require("./Core.js")(Yaka, m, Commands, chatUpdate, store);
+            } catch (err) { console.error("Error al recibir mensaje:", err.message); }
+        }
     })
 
 
@@ -216,8 +232,8 @@ async function startYaka() {
         let v
         if (id.endsWith("@g.us")) return new Promise(async (resolve) => {
             v = store.contacts[id] || {}
-            if (!(v.name || v.subject)) v = Yaka.groupMetadata(id) || {}
-            resolve(v.name || v.subject || PhoneNumber('+' + id.replace('@s.whatsapp.net', '')).getNumber('international'))
+            if (!(v.name || v.subject)) v = (await Yaka.groupMetadata(id)) || {}
+            resolve(v.name || v.subject || formatPhone(id))
         })
         else v = id === '0@s.whatsapp.net' ? {
             id,
@@ -225,7 +241,7 @@ async function startYaka() {
         } : id === Yaka.decodeJid(Yaka.user.id) ?
             Yaka.user :
             (store.contacts[id] || {})
-        return (withoutContact ? '' : v.name) || v.subject || v.verifiedName || PhoneNumber('+' + jid.replace('@s.whatsapp.net', '')).getNumber('international')
+        return (withoutContact ? '' : v.name) || v.subject || v.verifiedName || formatPhone(jid)
     }
 
     Yaka.decodeJid = (jid) => {
@@ -263,7 +279,7 @@ async function startYaka() {
         }, {
             upload: Yaka.waUploadToServer
         })
-        var template = generateWAMessageFromContent(m.chat, proto.Message.fromObject({
+        var template = generateWAMessageFromContent(jid, proto.Message.fromObject({
             templateMessage: {
                 hydratedTemplate: {
                     imageMessage: message.imageMessage,
@@ -628,42 +644,41 @@ async function startYaka() {
     return Yaka
 }
 
-startYaka();
+startYaka().catch(err => {
+    console.error("Error de inicio:", err.message);
+    process.exit(1);
+});
 
 app.use("/", express.static(join(__dirname, "Page")));
 app.get("/qr", async (req, res) => {
     const { session } = req.query;
-    if (!session)
+    res.setHeader("Cache-Control", "no-store");
+    if (process.env.ENABLE_WEB_QR !== "true") return res.sendStatus(404);
+    if (typeof session !== "string" || !session)
         return void res
             .status(404)
             .setHeader("Content-Type", "text/plain")
-            .send("Provide the session id for authentication")
+            .send("Proporciona el identificador de sesión")
             .end();
     if (sessionId !== session)
         return void res
             .status(404)
             .setHeader("Content-Type", "text/plain")
-            .send("Invalid session")
+            .send("Sesión inválida")
             .end();
     if (status == "open")
         return void res
             .status(404)
             .setHeader("Content-Type", "text/plain")
-            .send("Session already exist")
+            .send("La sesión ya está conectada")
             .end();
+    if (QR_GENERATE === "invalid") return res.status(503).send("QR todavía no disponible");
     res.setHeader("content-type", "image/png");
     res.send(await qrcode.toBuffer(QR_GENERATE));
 });
 
 app.listen(PORT, () => {
-    console.log(`Server running on PORT ${PORT}`);
+    console.log(`Servidor escuchando en el puerto ${PORT}`);
 });
 
 
-let file = require.resolve(__filename)
-fs.watchFile(file, () => {
-    fs.unwatchFile(file)
-    console.log(chalk.redBright(`${__filename} Updated`))
-    delete require.cache[file]
-    require(file)
-})

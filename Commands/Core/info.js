@@ -4,19 +4,19 @@ const { runtime } = require('../../lib/myfunc.js');
 
 module.exports = {
     name: 'stats',
-    desc: 'Displays bot statistics',
+    desc: 'Consultar estadísticas del bot',
     alias: ['info'],
     category: 'Core',
     usage: 'stats',
     react: '📊',
     start: async (Yaka, m, { text, prefix, mentionByTag, pushName, isCreator, participants, modStatus, commands, store, from }) => {
         try {
-            if (!isCreator && modStatus === 'false') {
-                return Yaka.sendMessage(m.from, { text: 'Sorry, only my *Owner* and *Mods* can use this command !' }, { quoted: m });
+            if (!isCreator && modStatus !== 'true') {
+                return Yaka.sendMessage(m.from, { text: 'Solo mi propietario y mis moderadores pueden utilizar este comando.' }, { quoted: m });
             }
 
             const [modlist, FetchGC, totalUsers, sessionCount] = await Promise.all([
-                mku.find({ addedMods: 'true' }),
+                mku.find({ addedModeradores: 'true' }),
                 Yaka.groupFetchAllParticipating(),
                 mku.find({}),
                 sessionSchema.countDocuments(),
@@ -27,12 +27,12 @@ module.exports = {
             const modIds = modlist.map(mod => mod.id);
             const cmds = Array.from(commands.values()).filter(v => v.type !== 'hide').length;
 
-            const statsText = generateStatsText(totalUsers.length, 2, groupIds.length, modIds.length, cmds, sessionCount, process.uptime());
+            const statsText = generateStatsText(totalUsers.length, 1, groupIds.length, modIds.length, cmds, sessionCount, process.uptime());
             return Yaka.sendMessage(m.from, { text: statsText }, { quoted: m });
 
         } catch (error) {
-            console.error('Error in stats command:', error);
-            return Yaka.sendMessage(m.from, { text: 'An error occurred while fetching bot statistics.' }, { quoted: m });
+            console.error('Error en estadísticas:', error);
+            return Yaka.sendMessage(m.from, { text: 'Ocurrió un error al consultar las estadísticas.' }, { quoted: m });
         }
     },
 };
@@ -40,12 +40,12 @@ module.exports = {
 function generateStatsText(users, bots, groups, mods, commands, sessions, uptime) {
     return `
 *|• ━━━❰⭕ ${botName} ⭕❱━━━ •|*
-╠ • ⚓️ Users: ${users}
+╠ • ⚓️ Usuarios: ${users}
 ╠ • 🤖 Bots: ${bots}
-╠ • 🤼 Groups: ${groups}
-╠ • 🛃 Mods: ${mods}
-╠ • 🉑 Commands: ${commands}
-╠ • 🍔 Sessions: ${sessions}
-╠ • 🕒 Uptime: ${runtime(uptime)}
+╠ • 🤼 Grupos: ${groups}
+╠ • 🛃 Moderadores: ${mods}
+╠ • 🉑 Comandos: ${commands}
+╠ • 🍔 Sesiones: ${sessions}
+╠ • 🕒 Tiempo activo: ${runtime(uptime)}
 |• ━━━━━━━━━━━━━━`;
 }

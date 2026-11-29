@@ -1,93 +1,12 @@
-const mongoose = require("mongoose");
-require("../../config.js");
-require("../../Core.js");
-const config = require('../../config');
-const { player } = require("../../Database/rpgschema.js");
-const eco = require('discord-mongoose-economy')
-const ty = eco.connect(config.mongodb);
-const fs = require("fs");
-
-
-
-module.exports = {
-    name: "mine",
-    alias: ["hunt", "dig", "chop"],
-    desc: "Gives all bot commands list",
-    react: "🔨",
-    category: "rpg",
-    usage: "mine",
-    start: async (Yaka, m, {prefix,pushName}) => {
-  
-  console.log("Fetching user inventory from database...");
-  let user = await player.findOne({id:m.sender});
-  if(!user) {
-    console.log("User not found in database, sending error message...");
-    return Yaka.sendMessage(m.from, { text:` 😕 You don't have an inventory. Use ${prefix}reg-inv to register.` }, { quoted: m });
-  }
-  console.log("User inventory retrieved successfully.");
-  let inventory = user.inventory;
-  
-  const sections = [{
-    "title": "🔖１． ＷＯＯＤＥＮＡＸＥ",
-    "rows": [
-        {
-            "title": `${prefix}mine`,
-            "description": `${inventory.woodenaxe}`,
-            "rowId": `${prefix}hunt2 woodenaxe`
-        }
-       ]
-   },
-        {
-           "title": "🔖２． ＩＲＯＮＰＩＣＫＡＸＥ",
-    "rows": [
-        {
-            "title": `${prefix}mine`,
-            "description": `${inventory.ironpickaxe}`,
-            "rowId": `${prefix}hunt2 ironpickaxe`
-        }
-       ]
-   },
-        {
-           "title": "🔖３． ＳＴＯＮＥＰＩＣＫＡＸＥ",
-    "rows": [
-        {
-            "title": `${prefix}mine`,
-            "description": `${inventory.stonepickaxe}`,
-            "rowId": `${prefix}hunt2 stonepickaxe`
-        }
-       ]
-   },
-        {
-           "title": "🔖４． ＤＩＡＭＯＮＤＰＩＣＫＡＸＥ",
-    "rows": [
-        {
-            "title": `${prefix}mine`,
-            "description": `${inventory.diamondpickaxe}`,
-            "rowId": `${prefix}hunt2 diamondpickaxe`
-        }
-    ]
-}
-]
-let con = `
-Hello, 
-1 | Please select an axe you want to use for mining.
-`
-let ments = [m.sender]
-
-const listMessage = {
-footer: `*${botName}*`,
-text: 'Get Ready to mine !',
-title: con,
-buttonText: `CLICK HERE ⎙`,
-mentions: ments,
-headerType: 4,
-sections
-}
-await Yaka.sendMessage(m.from, listMessage,{ quoted:m })
-
-}
-}
-
-
-
-
+const rpg=require("../../lib/rpg-service");
+const rules=require("../../lib/game-rules");
+module.exports={name:"mine",alias:["hunt","dig","chop"],desc:"Recolectar recursos",usage:"minar <herramienta>",category:"RPG",react:"🔨",start:async(Yaka,m,{prefix,text,args})=>{
+const inv=await rpg.inventory(m.sender);
+if(!inv) return m.reply("Registra tu inventario con "+prefix+"registrar.");
+const raw=String(text||args?.[0]||"").trim();
+if(!raw) return m.reply(["⛏️ *Elige una herramienta*",...Object.entries(rules.tools).map(([k,v])=>v.name+" ("+inv[k]+") — "+prefix+"minar "+v.alias)].join("\n"));
+const result=await rpg.mine(m.sender,raw);
+if(!result.ok) return m.reply(result.reason==="tool"?"Herramienta inválida. Consulta "+prefix+"minar.":"No tienes esa herramienta. Consulta "+prefix+"tienda.");
+const a=result.reward;
+return m.reply(["⛏️ *RESULTADO DE MINERÍA*","Herramienta consumida: "+rules.tools[result.key].name,"Madera: "+a.wood,"Piedra: "+a.stone,"Hierro: "+a.iron,"Diamantes: "+a.diamonds,a.goldenApple?"🍎 ¡Encontraste una manzana dorada!":""].filter(Boolean).join("\n"));
+}};

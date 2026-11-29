@@ -1,62 +1,8 @@
-const mongoose = require("mongoose");
-require("../../config.js");
-require("../../Core.js");
-const { mku, mk } = require("../../Database/dataschema.js");
-const fs = require("fs");
-require("../../Database/dataschema.js");
-const config = require('../../config');
-const eco = require('discord-mongoose-economy')
-const ty = eco.connect(config.mongodb);
-
-
-
-module.exports = { 
-
-    name: "daily",  
-    desc: "daily gold.", 
-    alias: ["daily"],
-    category: "Economy",  
-    react: "💷", 
-    start: async ( 
-        Yaka, 
-      m, 
-      { text, prefix, isBotAdmin, isAdmin, mentionByTag, pushName, isCreator} 
-    ) => {
-         if (!m.isGroup) return Yaka.sendMessage(m.from, { text: '*Group command ' }, { quoted: m });
-         let user = m.sender 
-         const cara = "cara"
-         const daily  = await eco.daily(user, cara, 500); //give 500 for daily, can be changed
-         if(daily.cd) {
-
-            let buttons = [
-                {
-                  buttonId: `${prefix}wallet`,
-                  buttonText: { displayText: "Wallet 💳" },
-                  type: 1,
-                },
-                {
-                    buttonId: `${prefix}Bank`,
-                  buttonText: { displayText: "Bank 🏦" },
-                  type: 1,
-
-                },
-              ];
-              let buttonMessage = {
-                image: fs.readFileSync("./Assets/Img/card.png"), 
-                caption: `\n🧧 You already claimed your daily revenue today, Come back in ${daily.cdL} to claim again 🫡`,
-                footer: `*${botName}*`,
-                buttons: buttons,
-                type: 4
-              };
-            
-              await Yaka.sendMessage(m.from, buttonMessage, { quoted: m });
-            
-            } else {
-   
-              return Yaka.sendMessage( 
-                m.from, 
-                { text: `You have successfully claimed your daily revenue ${daily.amount} 💴 today 🎉.` }, 
-                { quoted: m } 
-            )}
-      }
-   }
+const eco=require("../../lib/economy-service");
+module.exports={name:"daily",alias:["daily"],desc:"Recibir recompensa diaria",usage:"diario",category:"Economy",react:"💷",start:async(Yaka,m,{prefix,text,mentionByTag})=>{
+if(!m.isGroup) return m.reply("Este comando solo funciona en grupos.");
+if(!eco.enabled()) return eco.unavailable(m);
+const result=await eco.daily(m.sender);
+if(result.busy) return m.reply("Tu recompensa ya se está procesando.");
+return m.reply(result.cd?"Ya reclamaste tu recompensa diaria. Vuelve en "+result.cdL+".":"🎉 Recibiste "+result.amount+" monedas virtuales.");
+}};

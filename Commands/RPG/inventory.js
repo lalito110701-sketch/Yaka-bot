@@ -1,29 +1,7 @@
-const mongoose = require("mongoose");
-require("../../config.js");
-require("../../Core.js");
-const config = require('../../config');
-const { player } = require("../../Database/rpgschema.js");
-const eco = require('discord-mongoose-economy')
-const ty = eco.connect(config.mongodb);
-const fs = require("fs");
-
-
-module.exports = {
-    name: "inventory",
-    desc: "View your mine inventory.",
-    alias: ["inv", "items"],
-    category: "RPG",
-    usage: "inventory",
-    react: "💹",
-    start: async (Yaka, m) => {
-        let user = await player.findOne({id:m.sender});
-        if(!user) {
-            return Yaka.sendMessage(m.from, { text: "You don't have any items in your inventory yet. Use `mine` command to get some." }, { quoted: m });
-        }
-        let inventory = user.inventory;
-        Yaka.sendMessage(m.from, { text: `[🐺 INVENTORY 🐺]\n\n*🍎 Golden Apple*: ${inventory.goldenApple}\n*🔥 Wood*: ${inventory.wood}\n*🔮 Stone*: ${inventory.stone}\n*⚒ Iron*: ${inventory.iron}\n*💎 Diamonds*: ${inventory.diamonds}\n\n*🔨Tools🔨*\n\n*Wooden axe*: ${inventory.woodenaxe}\n*Iron axe*: ${inventory.ironpickaxe}\n*Stone axe*: ${inventory.stonepickaxe}\n*Diamond axe*: ${inventory.diamondpickaxe}` }, { quoted: m });
-    }
-}
-
-
-
+const rpg=require("../../lib/rpg-service");
+const rules=require("../../lib/game-rules");
+module.exports={name:"inventory",alias:["inv","items"],desc:"Consultar inventario",usage:"inventario",category:"RPG",react:"💹",start:async(Yaka,m,{prefix,text,args})=>{
+const inv=await rpg.inventory(m.sender);
+if(!inv) return m.reply("Registra tu inventario con "+prefix+"registrar.");
+return m.reply(["🐺 *INVENTARIO*","🍎 Manzanas doradas: "+inv.goldenApple,"🪵 Madera: "+inv.wood,"🪨 Piedra: "+inv.stone,"⚒ Hierro: "+inv.iron,"💎 Diamantes: "+inv.diamonds,"*Herramientas*",...Object.entries(rules.tools).map(([key,item])=>item.name+": "+inv[key])].join("\n"));
+}};
