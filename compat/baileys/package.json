@@ -1,0 +1,6 @@
+{
+  "name": "@adiwajshing/baileys",
+  "version": "6.7.24",
+  "private": true,
+  "main": "index.cjs"
+}
