@@ -31,6 +31,7 @@ test("premio mayor alcanzable y direcciones bilingües",()=>{
   assert.equal(rules.slotReward("a","a","a","b"),100);
   assert.equal(rules.direction("izquierda"),"left");
   assert.equal(rules.direction("left"),"left");
+  assert.equal(rules.direction("constructor"),null);
 });
 test("operaciones monetarias permanecen desactivadas sin autorización de pruebas",async()=>{
   const eco=require("../lib/economy-service");
