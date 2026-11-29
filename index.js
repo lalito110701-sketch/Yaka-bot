@@ -89,7 +89,7 @@ const readCommands = () => {
         })
         Commands.list = cmdlist
     } catch (eerror) {
-        console.error("An error occured!")
+        console.error("¡Ocurrió un error!")
     }
 }
 
@@ -168,10 +168,10 @@ async function startYaka() {
                 console.log(`Bad Session File, Please Delete Session and Scan Again`);
                 process.exit();
             } else if (reason === DisconnectReason.connectionClosed) {
-                console.log("Connection closed, reconnecting....");
+                console.log("Conexión cerrada. Reconectando...");
                 startYaka();
             } else if (reason === DisconnectReason.connectionLost) {
-                console.log("Connection Lost from Server, reconnecting...");
+                console.log("Conexión perdida. Reconectando...");
                 startYaka();
             } else if (reason === DisconnectReason.connectionReplaced) {
                 console.log("Connection Replaced, Another New Session Opened, Please Close Current Session First");
@@ -181,10 +181,10 @@ async function startYaka() {
                 console.log(`Device Logged Out, Please Delete Session and Scan Again.`);
                 process.exit();
             } else if (reason === DisconnectReason.restartRequired) {
-                console.log("Restart Required, Restarting...");
+                console.log("Reinicio requerido. Reiniciando...");
                 startYaka();
             } else if (reason === DisconnectReason.timedOut) {
-                console.log("Connection TimedOut, Reconnecting...");
+                console.log("Tiempo de conexión agotado. Reconectando...");
                 startYaka();
             } else {
                 console.log(`Disconnected: "Reboot the bot!\n\nCheck your WhatsApp !"`)
@@ -201,12 +201,13 @@ async function startYaka() {
     });
 
     Yaka.ev.on("messages.upsert", async (chatUpdate) => {
-        m = serialize(Yaka, chatUpdate.messages[0])
+        if (!chatUpdate.messages?.[0]) return;
+        const m = serialize(Yaka, chatUpdate.messages[0])
 
-        if (!m.message) return
+        if (!m?.message) return
         if (m.key && m.key.remoteJid == "status@broadcast") return
         if (m.key.id.startsWith("BAE5") && m.key.id.length == 16) return
-        require("./Core.js")(Yaka, m, Commands, chatUpdate)
+        await require("./Core.js")(Yaka, m, Commands, chatUpdate, store)
     })
 
 
@@ -633,30 +634,32 @@ startYaka();
 app.use("/", express.static(join(__dirname, "Page")));
 app.get("/qr", async (req, res) => {
     const { session } = req.query;
-    if (!session)
+    res.setHeader("Cache-Control", "no-store");
+    if (process.env.ENABLE_WEB_QR !== "true") return res.sendStatus(404);
+    if (typeof session !== "string" || !session)
         return void res
             .status(404)
             .setHeader("Content-Type", "text/plain")
-            .send("Provide the session id for authentication")
+            .send("Proporciona el identificador de sesión")
             .end();
     if (sessionId !== session)
         return void res
             .status(404)
             .setHeader("Content-Type", "text/plain")
-            .send("Invalid session")
+            .send("Sesión inválida")
             .end();
     if (status == "open")
         return void res
             .status(404)
             .setHeader("Content-Type", "text/plain")
-            .send("Session already exist")
+            .send("La sesión ya está conectada")
             .end();
     res.setHeader("content-type", "image/png");
     res.send(await qrcode.toBuffer(QR_GENERATE));
 });
 
 app.listen(PORT, () => {
-    console.log(`Server running on PORT ${PORT}`);
+    console.log(`Servidor escuchando en el puerto ${PORT}`);
 });
 
 
